@@ -12,7 +12,7 @@ Local-first command center for Grok Build, Grok Bot, Grok web, and Cursor. MIT.
 
 Public GitHub (`Pitchfork-and-Torch/grok-orbit`). License/download API lives at `orbit.jonbailey.xyz` (functional, not a marketing site).
 
-## License + first setup (v1.0.1)
+## License + first setup (v1.0.2)
 
 - Download is free. Galaxy observe is free. $19 unlocks resume, COOK, ACP, hand off, and Cursor follow-up. Public FAQ: orbit.jonbailey.xyz/#faq.
 - Empty machines get a well marked Sample. Real sessions replace it.

@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
+function messageOf(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
 const API_HOSTS = [
   "https://orbit.jonbailey.xyz",
   "https://grok-orbit-license.pitchfork-and-torch.workers.dev",
@@ -52,7 +56,7 @@ export default function Unlock({ onDone, onClose }: { onDone: () => void; onClos
       setNote("Code sent. Keep this window open and type it here.");
       setStep("code");
     } catch (e) {
-      setErr(String(e));
+      setErr(messageOf(e));
     } finally {
       setBusy(false);
     }
@@ -67,7 +71,7 @@ export default function Unlock({ onDone, onClose }: { onDone: () => void; onClos
       setNote("Email verified. Pay $19 once.");
       setStep("pay");
     } catch (e) {
-      setErr(String(e));
+      setErr(messageOf(e));
     } finally {
       setBusy(false);
     }
@@ -102,7 +106,7 @@ export default function Unlock({ onDone, onClose }: { onDone: () => void; onClos
       }
       setStep("key");
     } catch (e) {
-      setErr(String(e));
+      setErr(messageOf(e));
     } finally {
       setBusy(false);
     }
@@ -129,7 +133,7 @@ export default function Unlock({ onDone, onClose }: { onDone: () => void; onClos
       });
       onDone();
     } catch (e) {
-      setErr(String(e));
+      setErr(messageOf(e));
       setStep("key");
     } finally {
       setBusy(false);
@@ -157,7 +161,7 @@ export default function Unlock({ onDone, onClose }: { onDone: () => void; onClos
       {step === "code" && (
         <>
           <label htmlFor="unlock-code">Six-digit code</label>
-          <input id="unlock-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" />
+          <input id="unlock-code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" />
           <button className="setup-primary" disabled={busy || code.trim().length < 4} onClick={() => void verify()}>
             Verify
           </button>
@@ -182,7 +186,7 @@ export default function Unlock({ onDone, onClose }: { onDone: () => void; onClos
           Keep observing free
         </button>
       ) : null}
-      {err ? <p className="setup-err">{err}</p> : null}
+      {err ? <p className="setup-err" role="alert">{err}</p> : null}
     </div>
   );
 }

@@ -3,7 +3,7 @@
 **Local-first desktop command center for Grok CLI, Grok Bot, grok.com, and other model keys.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.1-informational)](package.json)
+[![Version](https://img.shields.io/badge/version-1.0.2-informational)](package.json)
 [![Windows](https://img.shields.io/badge/windows-x64-0078D6)](https://orbit.jonbailey.xyz/download)
 [![Live](https://img.shields.io/badge/license%20api-orbit.jonbailey.xyz-111111)](https://orbit.jonbailey.xyz/)
 
@@ -11,16 +11,16 @@ Install the Windows package, watch the fleet in one panel, then unlock acting to
 
 Download is free. Observe immediately. Pay **$19 once** later to unlock resume, COOK, ACP, and hand-off.
 
-Not [OrbitStack](https://github.com/Pitchfork-and-Torch/orbitstack) (that tree is LeoAware / VELA).
+Not [OrbitStack](https://orbitstack.jonbailey.xyz/) (that tree is LeoAware / VELA).
 
-**License API + download:** [orbit.jonbailey.xyz](https://orbit.jonbailey.xyz/)
+**Homepage:** [orbit.jonbailey.xyz](https://orbit.jonbailey.xyz/) (download and license API).
 
 ## First setup
 
 See [FIRST-SETUP.md](FIRST-SETUP.md).
 
 1. Download from https://orbit.jonbailey.xyz/download (no payment).
-2. The build is not Authenticode-signed. SmartScreen will say unknown publisher. More info, then Run anyway. Do not turn SmartScreen off.
+2. The build is not Authenticode-signed. SmartScreen will say unknown publisher. Click More info, then Run anyway. Do not turn SmartScreen off.
 3. Open Grok Orbit. Empty machines show a well marked Sample.
 4. Observe Galaxy for free.
 5. Unlock in the app (email, 6-digit code, $19 once) when you want to act.
@@ -28,6 +28,8 @@ See [FIRST-SETUP.md](FIRST-SETUP.md).
 Keys stay on this machine. Session transcripts are not uploaded.
 
 ## Run from source
+
+Windows source checkout. You need Node.js and a Rust toolchain for the desktop shell.
 
 ```powershell
 git clone https://github.com/Pitchfork-and-Torch/grok-orbit.git
@@ -61,7 +63,6 @@ A source checkout does not require a paid key.
 | Tool | Role |
 |------|------|
 | [cell](https://github.com/Pitchfork-and-Torch/cell) | Real PSTN number from the CLI |
-| [HavenID](https://github.com/Pitchfork-and-Torch/HavenID) | Self-hosted identity + screening number |
 | [GrokForge](https://github.com/Pitchfork-and-Torch/GrokForge) | Public-goods marketplace |
 
 ## License

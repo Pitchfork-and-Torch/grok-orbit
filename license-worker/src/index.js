@@ -6,6 +6,47 @@ const CORS = {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Newest Tauri NSIS name first, then older objects still in the bucket.
+const SETUP_INSTALLERS = [
+  "GrokOrbit-setup.exe",
+  "Grok Orbit_1.0.2_x64-setup.exe",
+  "Grok Orbit_1.0.1_x64-setup.exe",
+  "Grok Orbit_1.0.0_x64-setup.exe",
+];
+const PORTABLE_INSTALLERS = ["grok-orbit.exe"];
+
+function installerNames(portable) {
+  return portable ? PORTABLE_INSTALLERS : SETUP_INSTALLERS;
+}
+
+function attachmentName(name) {
+  return String(name).replace(/ /g, ".");
+}
+
+async function firstDistObject(env, names) {
+  if (!env.DIST) return null;
+  for (const name of names) {
+    const obj = await env.DIST.get(name);
+    if (obj) return { name, obj };
+  }
+  return null;
+}
+
+function attachment(name, obj) {
+  return new Response(obj.body, {
+    headers: {
+      "Content-Type": "application/octet-stream",
+      "Content-Disposition": `attachment; filename="${attachmentName(name)}"`,
+      "Cache-Control": "public, max-age=300",
+    },
+  });
+}
+
+function maybeHead(response, head) {
+  if (!head) return response;
+  return new Response(null, { status: response.status, headers: response.headers });
+}
+
 // Wrong code attempts allowed before the current code is thrown away.
 const MAX_CODE_TRIES = 5;
 // Per-IP limits: [max requests, window in seconds].
@@ -19,20 +60,22 @@ export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
     const url = new URL(request.url);
+    const head = request.method === "HEAD";
+    const get = request.method === "GET" || head;
     try {
-      if (url.pathname === "/health") {
-        return json({
+      if (url.pathname === "/health" && get) {
+        return maybeHead(json({
           ok: true,
           service: "grok-orbit-license",
           stripe: Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_ID),
           mail: Boolean(env.EMAIL_TOKEN && env.EMAIL_SEND_URL),
           notify: Boolean(env.NOTIFY_EMAIL),
-        });
+        }), head);
       }
-      if (url.pathname === "/" && request.method === "GET") return landing(env);
-      if (url.pathname === "/download" && request.method === "GET") return publicDownload(url, env);
-      if (url.pathname === "/hero.jpg") return publicFile(env, "hero.jpg", "image/jpeg");
-      if (url.pathname === "/og.jpg") return publicFile(env, "og.jpg", "image/jpeg");
+      if (url.pathname === "/" && get) return maybeHead(landing(env), head);
+      if (url.pathname === "/download" && get) return maybeHead(await publicDownload(url, env), head);
+      if (url.pathname === "/hero.jpg" && get) return maybeHead(await publicFile(env, "hero.jpg", "image/jpeg"), head);
+      if (url.pathname === "/og.jpg" && get) return maybeHead(await publicFile(env, "og.jpg", "image/jpeg"), head);
       if (url.pathname === "/success" && request.method === "GET") return successPage(url, env);
       if (url.pathname === "/v1/register" && request.method === "POST") {
         return (await ipLimited(request, env, "register")) || register(request, env);
@@ -45,7 +88,7 @@ export default {
       if (url.pathname === "/v1/activate" && request.method === "POST") {
         return (await ipLimited(request, env, "activate")) || activate(request, env);
       }
-      if (url.pathname === "/v1/download" && request.method === "GET") return download(url, env);
+      if (url.pathname === "/v1/download" && get) return maybeHead(await download(url, env), head);
       if (url.pathname === "/v1/stripe/webhook" && request.method === "POST") {
         return stripeWebhook(request, env);
       }
@@ -66,23 +109,10 @@ function json(body, status = 200) {
 
 async function publicDownload(url, env) {
   const portable = url.searchParams.get("file") === "portable";
-  const names = portable
-    ? ["grok-orbit.exe"]
-    : ["GrokOrbit-setup.exe", "Grok Orbit_1.0.0_x64-setup.exe", "Grok Orbit_1.0.1_x64-setup.exe"];
   if (!env.DIST) return json({ error: "missing installer" }, 404);
-  for (const name of names) {
-    const obj = await env.DIST.get(name);
-    if (obj) {
-      return new Response(obj.body, {
-        headers: {
-          "Content-Type": "application/octet-stream",
-          "Content-Disposition": `attachment; filename="${name.replace(/ /g, ".")}"`,
-          "Cache-Control": "public, max-age=300",
-        },
-      });
-    }
-  }
-  return json({ error: "Installer is not in the bucket yet." }, 404);
+  const found = await firstDistObject(env, installerNames(portable));
+  if (!found) return json({ error: "Installer is not in the bucket yet." }, 404);
+  return attachment(found.name, found.obj);
 }
 
 async function publicFile(env, name, type) {
@@ -120,13 +150,20 @@ function landing(env) {
 <meta property="og:image:height" content="630"/>
 <meta property="og:image:type" content="image/jpeg"/>
 <meta property="og:url" content="https://orbit.jonbailey.xyz/"/>
+<meta property="og:type" content="website"/>
+<meta property="og:site_name" content="Grok Orbit"/>
+<meta property="og:image:alt" content="Grok Orbit: one panel for Grok CLI, Grok Bot, grok.com, and other model keys."/>
 <meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content="Grok Orbit"/>
+<meta name="twitter:description" content="One local panel for Grok CLI, Grok Bot, grok.com, and other model keys. Download free. $19 unlocks Resume, COOK, Orbit ACP, hand off, and Cursor follow-up."/>
 <meta name="twitter:image" content="https://orbit.jonbailey.xyz/og.jpg?v=1.0.2"/>
+<meta name="twitter:image:alt" content="Grok Orbit: one panel for Grok CLI, Grok Bot, grok.com, and other model keys."/>
+<meta name="theme-color" content="#07080b"/>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
 {"@type":"Question","name":"What is free, and what do I pay $19 for?","acceptedAnswer":{"@type":"Answer","text":"Download, install, Galaxy, Clearance, connecting Grok CLI / Grok Bot / grok.com / Cursor / other keys, opening folders, and copying a handoff pack are free. $19 is a one-time key that unlocks verbs that start work: Resume, COOK, Orbit ACP, Continue in Orbit ACP, and Cursor follow-up."}},
 {"@type":"Question","name":"What does Resume do?","acceptedAnswer":{"@type":"Answer","text":"Resume opens a new Grok console on that session. It does not type into a Grok window you already have open. Pick a real CLI session, then Resume in Grok. Sample cards cannot resume."}},
-{"@type":"Question","name":"What does COOK do?","acceptedAnswer":{"@type":"Answer","text":"COOK is a header button. You confirm once. Orbit then runs an in-app loop and starts new one-shot Grok consoles on named project wells that have a local clone, are not claimed by another desk, and have no live pager. Idle Cursor agents can get a capped follow-up. When a cook window closes, that turn finished. STOP COOK turns the loop off. COOK does not use Task Scheduler, does not inject into live pagers, and does not auto-approve tools."}},
+{"@type":"Question","name":"What does COOK do?","acceptedAnswer":{"@type":"Answer","text":"COOK is a header button. You confirm once. Orbit then runs an in-app loop and starts new one-shot Grok consoles on named project wells that have a local clone, are not claimed by another desk, and have no live pager. Idle Cursor agents can get a capped follow-up. When a cook window closes, that turn is finished. STOP COOK turns the loop off. COOK does not use Task Scheduler, does not inject into live pagers, and does not auto-approve tools."}},
 {"@type":"Question","name":"What is Orbit ACP?","acceptedAnswer":{"@type":"Answer","text":"Orbit ACP is an agent session Orbit owns. You can start a new session in a project folder, attach an idle Grok session, send a prompt, and answer permission asks one by one. It never attaches a live TUI pager. It never runs with always-approve."}},
 {"@type":"Question","name":"What is hand off?","acceptedAnswer":{"@type":"Answer","text":"Copy handoff is free. It copies a redacted pack (project, branch, last notes) to the clipboard. Continue in Orbit ACP is paid. It starts a new Orbit ACP in the linked project clone and feeds it that pack. Web chats with no local clone stay copy-only."}},
 {"@type":"Question","name":"What is Cursor follow-up?","acceptedAnswer":{"@type":"Answer","text":"Cursor follow-up sends one extra run to an existing Cursor Cloud Agent after you confirm. Busy agents refuse; open them in the browser instead. This is only for cursor.com agents."}},
@@ -169,8 +206,8 @@ h1,h2{font-family:var(--font-display);font-weight:500;letter-spacing:-.02em;marg
 h1{font-size:clamp(2.1rem,4.4vw,3.1rem);line-height:1.05}
 h2{font-size:1.35rem}
 .shell{width:min(1180px,calc(100% - 40px));margin:0 auto}
-.top{display:flex;justify-content:space-between;align-items:center;padding:22px 0 18px}
-.brand{font-family:var(--font-display);letter-spacing:.18em;text-transform:uppercase;font-size:12px;color:var(--ion)}
+.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:22px 0 18px}
+.brand,h1.brand{font-family:var(--font-display);letter-spacing:.18em;text-transform:uppercase;font-size:12px;line-height:1.2;margin:0;color:var(--ion)}
 .top a.quiet{color:var(--muted);text-decoration:none;font-size:13px}
 .top a.quiet:hover{color:var(--text)}
 .top nav{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
@@ -196,7 +233,7 @@ button:disabled{opacity:.55;cursor:wait}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .rule{height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent);margin:4px 0 14px;border:0}
 .steps{display:flex;gap:6px;list-style:none;padding:0;margin:0 0 12px;flex-wrap:wrap}
-.steps li{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 8px}
+.steps li{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 8px}
 .steps li.on{color:#071109;background:var(--ion);border-color:var(--ion)}
 label{display:block;margin:10px 0 6px;font-size:12px;color:var(--muted)}
 input{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(8,10,14,.72);color:var(--text);font:inherit}
@@ -249,7 +286,7 @@ kbd{font:inherit;font-size:.85em;border:1px solid var(--line);border-radius:6px;
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="shell top">
-  <div class="brand">Orbit</div>
+  <h1 class="brand">Orbit</h1>
   <nav aria-label="On this page">
     <a class="quiet" href="#tools">Paid tools</a>
     <a class="quiet" href="#faq">FAQ</a>
@@ -295,8 +332,8 @@ kbd{font:inherit;font-size:.85em;border:1px solid var(--line);border-radius:6px;
         <button type="submit" id="pay">Pay $19</button>
       </div>
     </form>
-    <p class="err" id="err" hidden></p>
-    <p class="ok" id="ok" hidden></p>
+    <p class="err" id="err" role="alert" hidden></p>
+    <p class="ok" id="ok" role="status" hidden></p>
   </aside>
 </section>
 <main class="shell" id="main">
@@ -355,7 +392,7 @@ kbd{font:inherit;font-size:.85em;border:1px solid var(--line);border-radius:6px;
           <h3>COOK</h3>
           <p class="tag">In-app staff loop</p>
         </div>
-        <p>Header button, confirm once. Orbit then starts new one-shot Grok consoles on named project wells that have a local clone, are not desk-claimed, and have no live pager. Idle Cursor agents can get a capped follow-up. A cook window that closes means that turn finished. STOP COOK turns the loop off. Already-open consoles stay up. No Task Scheduler. No auto-approve.</p>
+        <p>Header button, confirm once. Orbit then starts new one-shot Grok consoles on named project wells that have a local clone, are not desk-claimed, and have no live pager. Idle Cursor agents can get a capped follow-up. A cook window that closes means that turn is finished. STOP COOK turns the loop off. Already-open consoles stay up. No Task Scheduler. No auto-approve.</p>
       </article>
       <article class="verb">
         <div>
@@ -401,7 +438,7 @@ kbd{font:inherit;font-size:.85em;border:1px solid var(--line);border-radius:6px;
       <details>
         <summary>What does COOK do?</summary>
         <div class="ans">
-          <p>COOK is a header button. You confirm once. Orbit then runs an in-app loop and starts new one-shot Grok consoles on named project wells that have a local clone, are not claimed by another desk, and have no live pager. Idle Cursor agents can get a capped follow-up. When a cook window closes, that turn finished. STOP COOK turns the loop off. COOK does not use Task Scheduler, does not inject into live pagers, and does not auto-approve tools.</p>
+          <p>COOK is a header button. You confirm once. Orbit then runs an in-app loop and starts new one-shot Grok consoles on named project wells that have a local clone, are not claimed by another desk, and have no live pager. Idle Cursor agents can get a capped follow-up. When a cook window closes, that turn is finished. STOP COOK turns the loop off. COOK does not use Task Scheduler, does not inject into live pagers, and does not auto-approve tools.</p>
         </div>
       </details>
       <details>
@@ -736,18 +773,9 @@ async function download(url, env) {
     .toUpperCase();
   const rec = key ? await env.KV.get(`lic:${await sha256(key)}`, "json") : null;
   if (!rec) return json({ error: "License required for download" }, 403);
-  const name = url.searchParams.get("file") === "portable" ? "grok-orbit.exe" : "Grok Orbit_1.0.0_x64-setup.exe";
-  if (env.DIST) {
-    const obj = await env.DIST.get(name);
-    if (obj) {
-      return new Response(obj.body, {
-        headers: {
-          "Content-Type": "application/octet-stream",
-          "Content-Disposition": `attachment; filename="${name}"`,
-        },
-      });
-    }
-  }
+  const portable = url.searchParams.get("file") === "portable";
+  const found = await firstDistObject(env, installerNames(portable));
+  if (found) return attachment(found.name, found.obj);
   if (env.DOWNLOAD_URL) return Response.redirect(env.DOWNLOAD_URL, 302);
   return json({ error: "Installer is not in the bucket yet." }, 404);
 }

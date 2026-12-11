@@ -1,7 +1,12 @@
 {
   "name": "grok-orbit",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
+  "homepage": "https://orbit.jonbailey.xyz",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Pitchfork-and-Torch/grok-orbit.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
