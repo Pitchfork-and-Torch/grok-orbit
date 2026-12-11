@@ -3,6 +3,10 @@ import { invoke } from "@tauri-apps/api/core";
 import Unlock from "./Unlock";
 import "./setup.css";
 
+function messageOf(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
 type LicenseStatus = {
   licensed: boolean;
   unlocked: boolean;
@@ -50,7 +54,7 @@ export default function Setup({ onDone }: { onDone: () => void }) {
   }, []);
 
   useEffect(() => {
-    void load().catch((e) => setErr(String(e)));
+    void load().catch((e) => setErr(messageOf(e)));
   }, [load]);
 
   async function grantWeb() {
@@ -61,7 +65,7 @@ export default function Setup({ onDone }: { onDone: () => void }) {
       await load();
       setNote("grok.com consent granted. Sync from the W view after you enter.");
     } catch (e) {
-      setErr(String(e));
+      setErr(messageOf(e));
     } finally {
       setBusy(false);
     }
@@ -77,7 +81,7 @@ export default function Setup({ onDone }: { onDone: () => void }) {
       await load();
       setNote("Keys saved on this PC only.");
     } catch (e) {
-      setErr(String(e));
+      setErr(messageOf(e));
     } finally {
       setBusy(false);
     }
@@ -90,7 +94,7 @@ export default function Setup({ onDone }: { onDone: () => void }) {
       await invoke("setup_complete");
       onDone();
     } catch (e) {
-      setErr(String(e));
+      setErr(messageOf(e));
     } finally {
       setBusy(false);
     }
@@ -127,16 +131,16 @@ export default function Setup({ onDone }: { onDone: () => void }) {
         </div>
         <details className="setup-more">
           <summary>Other model API keys (optional)</summary>
-          <label>Cursor Dashboard key</label>
-          <input value={cursor} onChange={(e) => setCursor(e.target.value)} spellCheck={false} />
-          <label>OpenAI</label>
-          <input value={openai} onChange={(e) => setOpenai(e.target.value)} spellCheck={false} />
-          <label>Anthropic</label>
-          <input value={anthropic} onChange={(e) => setAnthropic(e.target.value)} spellCheck={false} />
-          <label>Gemini</label>
-          <input value={gemini} onChange={(e) => setGemini(e.target.value)} spellCheck={false} />
-          <label>xAI API</label>
-          <input value={xai} onChange={(e) => setXai(e.target.value)} spellCheck={false} />
+          <label htmlFor="setup-cursor">Cursor Dashboard key</label>
+          <input id="setup-cursor" value={cursor} onChange={(e) => setCursor(e.target.value)} spellCheck={false} autoComplete="off" />
+          <label htmlFor="setup-openai">OpenAI</label>
+          <input id="setup-openai" value={openai} onChange={(e) => setOpenai(e.target.value)} spellCheck={false} autoComplete="off" />
+          <label htmlFor="setup-anthropic">Anthropic</label>
+          <input id="setup-anthropic" value={anthropic} onChange={(e) => setAnthropic(e.target.value)} spellCheck={false} autoComplete="off" />
+          <label htmlFor="setup-gemini">Gemini</label>
+          <input id="setup-gemini" value={gemini} onChange={(e) => setGemini(e.target.value)} spellCheck={false} autoComplete="off" />
+          <label htmlFor="setup-xai">xAI API</label>
+          <input id="setup-xai" value={xai} onChange={(e) => setXai(e.target.value)} spellCheck={false} autoComplete="off" />
           <button className="setup-ghost" disabled={busy} onClick={() => void saveKeys()}>
             Save keys on this PC
           </button>
@@ -163,7 +167,7 @@ export default function Setup({ onDone }: { onDone: () => void }) {
           />
         ) : null}
         {note ? <p className="setup-note">{note}</p> : null}
-        {err ? <p className="setup-err">{err}</p> : null}
+        {err ? <p className="setup-err" role="alert">{err}</p> : null}
       </div>
     </div>
   );

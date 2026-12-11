@@ -1,6 +1,6 @@
 [package]
 name = "grok-orbit"
-version = "1.0.1"
+version = "1.0.2"
 description = "Local-first command center for Grok CLI, Grok Bot, grok.com, and other models"
 authors = ["Pitchfork-and-Torch"]
 edition = "2021"

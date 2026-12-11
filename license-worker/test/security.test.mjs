@@ -79,6 +79,59 @@ test("per-IP limit on activate", async () => {
   assert.equal(last.status, 429);
 });
 
+test("HEAD / is the landing page, not a 404", async () => {
+  const { env } = makeEnv();
+  const head = await worker.fetch(new Request("https://orbit.test/", { method: "HEAD" }), env);
+  assert.equal(head.status, 200);
+  assert.equal(await head.text(), "");
+  const page = await worker.fetch(new Request("https://orbit.test/"), env);
+  const html = await page.text();
+  assert.equal(page.status, 200);
+  assert.match(html, /name="twitter:title"/);
+  assert.match(html, /<h1 class="brand">Orbit<\/h1>/);
+});
+
+test("downloads try the current installer name, then older objects", async () => {
+  const env = {
+    DIST: {
+      async get(name) {
+        if (name === "Grok Orbit_1.0.2_x64-setup.exe") return { body: "setup-bytes" };
+        return null;
+      },
+    },
+    KV: {
+      async get(k, type) {
+        if (!String(k).startsWith("lic:")) return null;
+        const rec = { email: "a@x.com" };
+        return type === "json" ? rec : JSON.stringify(rec);
+      },
+    },
+  };
+  const paid = await worker.fetch(
+    new Request("https://orbit.test/v1/download?key=ORBIT-AAAA-BBBB-CCCC-DDDD"),
+    env,
+  );
+  assert.equal(paid.status, 200);
+  assert.match(paid.headers.get("content-disposition") || "", /Grok\.Orbit_1\.0\.2_x64-setup\.exe/);
+  const pub = await worker.fetch(new Request("https://orbit.test/download"), env);
+  assert.equal(pub.status, 200);
+  assert.match(pub.headers.get("content-disposition") || "", /Grok\.Orbit_1\.0\.2_x64-setup\.exe/);
+});
+
+test("public download still serves an older installer object", async () => {
+  const env = {
+    DIST: {
+      async get(name) {
+        if (name === "Grok Orbit_1.0.0_x64-setup.exe") return { body: "old" };
+        return null;
+      },
+    },
+  };
+  const r = await worker.fetch(new Request("https://orbit.test/download"), env);
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get("content-disposition") || "", /Grok\.Orbit_1\.0\.0_x64-setup\.exe/);
+});
+
 test("unhandled errors do not leak messages", async () => {
   const { env } = makeEnv();
   env.KV.get = async () => { throw new Error("secret internal detail"); };

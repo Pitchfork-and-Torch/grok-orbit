@@ -737,7 +737,7 @@ def tick(dry_run: bool = False) -> dict:
     if living:
         summary = (
             f"{len(living)} cook window{'s' if len(living) != 1 else ''} still open. "
-            "A window that closes means that turn finished."
+            "A window that closes means that turn is finished."
             + nxt_bit
             + ship_bit
         )

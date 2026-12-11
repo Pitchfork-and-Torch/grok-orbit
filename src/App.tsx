@@ -7,6 +7,10 @@ import Setup from "./Setup";
 import Unlock from "./Unlock";
 import "./styles.css";
 
+function messageOf(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
 type View = "galaxy" | "clearance" | "feed" | "web";
 
 type Cmd = { id: string; label: string; hint: string; group: string; kbd?: string };
@@ -76,7 +80,7 @@ export default function App() {
         setSelected(next.sessions[0].id);
       }
     } catch (e) {
-      setError(String(e));
+      setError(messageOf(e));
     }
   }, [selected]);
 
@@ -214,7 +218,7 @@ export default function App() {
       awaitingCursor.current = false;
       setCursorRefreshing(false);
       if (cursorWaitTimer.current) window.clearTimeout(cursorWaitTimer.current);
-      const text = String(e);
+      const text = messageOf(e);
       flashToast(text.includes("already running") ? "Cursor refresh already running" : text, 3200);
     }
   }, [flashToast, snap]);
@@ -243,7 +247,7 @@ export default function App() {
       await navigator.clipboard.writeText(pack.text);
       flashToast(pack.inject_ok ? "Handoff copied" : `Handoff copied (${pack.reason || "no inject"})`);
     } catch (e) {
-      flashToast(String(e), 3200);
+      flashToast(messageOf(e), 3200);
     }
   }, [flashToast]);
 
@@ -255,7 +259,7 @@ export default function App() {
         flashToast(`New Orbit ACP ${newId}`);
         void refresh();
       } catch (e) {
-        flashToast(String(e), 4200, "error");
+        flashToast(messageOf(e), 4200, "error");
       }
     },
     [refresh],
@@ -278,7 +282,7 @@ export default function App() {
     }
     invoke<SessionDetail>("get_session_detail", { id: selected })
       .then(setDetail)
-      .catch((e) => setError(String(e)));
+      .catch((e) => setError(messageOf(e)));
   }, [selected, snap?.generated_at]);
 
   useEffect(() => {
@@ -392,7 +396,7 @@ export default function App() {
       flashToast(ok || (typeof msg === "string" ? msg : "Done"));
       void refresh();
     } catch (e) {
-      flashToast(String(e), 4200, "error");
+      flashToast(messageOf(e), 4200, "error");
     }
   }
 
@@ -431,7 +435,7 @@ export default function App() {
       setFollowConfirm(false);
       flashToast(msg, 4200);
     } catch (e) {
-      const textErr = String(e);
+      const textErr = messageOf(e);
       flashToast(textErr.includes("agent_busy") ? "Agent busy. Open in browser instead." : textErr, 3600);
       setFollowConfirm(false);
     }
@@ -470,7 +474,7 @@ export default function App() {
       flashToast(`New Orbit session ${id}`);
       void refresh();
     } catch (e) {
-      flashToast(String(e), 4200, "error");
+      flashToast(messageOf(e), 4200, "error");
     }
   }
 
@@ -499,7 +503,7 @@ export default function App() {
         await navigator.clipboard.writeText(text);
         flashToast("Pack copied. Paste in that pager. Orbit will not inject.", 4200);
       } catch (e) {
-        flashToast(String(e), 3200);
+        flashToast(messageOf(e), 3200);
       }
       return;
     }
@@ -510,7 +514,7 @@ export default function App() {
         flashToast(typeof msg === "string" ? msg : "Announced");
         void refresh();
       } catch (e) {
-        flashToast(String(e), 3200);
+        flashToast(messageOf(e), 3200);
       }
     }
   }
@@ -547,7 +551,7 @@ export default function App() {
         flashToast(typeof msg === "string" ? msg : "COOK stopped");
         void refresh(true);
       } catch (e) {
-        flashToast(String(e), 4200, "error");
+        flashToast(messageOf(e), 4200, "error");
       }
       return;
     }
@@ -562,7 +566,7 @@ export default function App() {
       flashToast(typeof msg === "string" ? msg : "COOK armed", 4200);
       void refresh(true);
     } catch (e) {
-      flashToast(String(e), 4200, "error");
+      flashToast(messageOf(e), 4200, "error");
     }
   }
 
@@ -639,7 +643,7 @@ export default function App() {
         Skip to fleet
       </a>
       {unlockOpen && !unlocked && (
-        <div className="unlock-modal" role="dialog" aria-label="Unlock Orbit actions">
+        <div className="unlock-modal" role="dialog" aria-modal="true" aria-label="Unlock Orbit actions">
           <div className="setup-card">
             <p className="setup-kicker">Unlock</p>
             <h2>Pay once to act</h2>
@@ -661,6 +665,7 @@ export default function App() {
           <button
             className={view === "galaxy" ? "active" : ""}
             aria-current={view === "galaxy" ? "page" : undefined}
+            aria-label="Galaxy"
             title="Galaxy (g)"
             onClick={() => setView("galaxy")}
           >
@@ -669,6 +674,7 @@ export default function App() {
           <button
             className={view === "clearance" ? "active" : ""}
             aria-current={view === "clearance" ? "page" : undefined}
+            aria-label={attnCount > 0 ? `Clearance, ${attnCount} waiting` : "Clearance"}
             title="Clearance (c)"
             onClick={() => setView("clearance")}
           >
@@ -678,6 +684,7 @@ export default function App() {
           <button
             className={view === "feed" ? "active" : ""}
             aria-current={view === "feed" ? "page" : undefined}
+            aria-label="Feed"
             title="Feed (f)"
             onClick={() => setView("feed")}
           >
@@ -686,6 +693,7 @@ export default function App() {
           <button
             className={view === "web" ? "active" : ""}
             aria-current={view === "web" ? "page" : undefined}
+            aria-label="Web"
             title="Web (w)"
             onClick={() => setView("web")}
           >
